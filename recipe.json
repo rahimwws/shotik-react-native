@@ -1,0 +1,265 @@
+{
+  "schema": "shotik.recipe/1",
+  "id": "support-react-native",
+  "title": "Shotik Support SDK in a React Native / Expo app",
+  "package": "@shotik/react-native",
+  "rules": [
+    "Follow the repo's own conventions (AGENTS.md, CLAUDE.md, lint, import aliases, file layout) when placing code.",
+    "Edit only the files a step names or detects; never hand-edit native projects (ios/, android/): the SDK has no native code.",
+    "Putting the app on the simulator is part of the job and never needs approval: if ios/ is missing run npx expo prebuild -p ios and pod install in your own worktree, then call prepare_simulator.",
+    "Never paste the key into a shell command line. Write APP_KEY to a gitignored file in the worktree (.shotik-env, add it to .gitignore) and read it from there ('. ./.shotik-env') in checks.",
+    "Replace {{VARS}} before writing. Keep edits minimal and idempotent: skip a step whose `done` check already passes.",
+    "The SDK has no dependencies beyond react and react-native; never add packages for it (optional peers are the app's choice)."
+  ],
+  "variables": {
+    "APP_KEY": {
+      "required": true,
+      "desc": "Public SDK key from Shotik (Support → SDK), spk_…; safe to ship in the app"
+    },
+    "SERVER_URL": {
+      "required": true,
+      "desc": "Shotik server URL the phone can reach (simulator: http://127.0.0.1:4590; device: the Mac's LAN address or your deployment)"
+    },
+    "METRO_PORT": {
+      "required": false,
+      "default": "8081",
+      "desc": "Port for the bundle check"
+    }
+  },
+  "detect": [
+    {
+      "id": "legacy",
+      "how": "package.json dependencies has \"@shotik/support-react-native\" (an older vendored copy, file:./vendor/…) → true",
+      "result": "true | false"
+    },
+    {
+      "id": "expo",
+      "how": "package.json dependencies has \"expo\"",
+      "result": "true | false"
+    },
+    {
+      "id": "packageManager",
+      "how": "bun.lock or bun.lockb → bun; pnpm-lock.yaml → pnpm; yarn.lock → yarn; else npm"
+    },
+    {
+      "id": "router",
+      "how": "\"expo-router\" in dependencies → expo-router; \"@react-navigation/native\" → react-navigation; else none"
+    },
+    {
+      "id": "routerRoot",
+      "when": "router == expo-router",
+      "how": "app.json/app.config expo.extra.router.root if set, else src/app when it exists, else app"
+    },
+    {
+      "id": "entry",
+      "how": "package.json \"main\" (index.js, expo-router/entry, …); bundle path = main with .js/.ts dropped + \".bundle\""
+    },
+    {
+      "id": "rootComponent",
+      "how": "expo-router: {{routerRoot}}/_layout.tsx; if it only re-exports (`export { X as default } from …`), follow it to the file that renders the tree. Otherwise the component passed to registerRootComponent / AppRegistry (App.tsx)."
+    },
+    {
+      "id": "providers",
+      "how": "Outermost wrappers returned by rootComponent (GestureHandlerRootView, SafeAreaProvider, ThemeProvider, …), outermost first"
+    },
+    {
+      "id": "scheme",
+      "how": "expo.scheme in app.json / app.config.*; with per-variant schemes use the one the current build uses (CFBundleURLSchemes in the dev client)"
+    },
+    {
+      "id": "auth",
+      "how": "Where the app learns the signed-in user: onAuthStateChange / auth listener, session hook, or the sign-in success handler; also its sign-out path",
+      "optional": true
+    },
+    {
+      "id": "push",
+      "how": "Call to Notifications.getExpoPushTokenAsync / getDevicePushTokenAsync / messaging().getToken()",
+      "optional": true
+    },
+    {
+      "id": "helpEntry",
+      "how": "Every existing contact row on settings/profile screens (grep mailto:, \"Contact\", \"Write to us\", \"Help\", \"Support\"), else the list a new row belongs in"
+    },
+    {
+      "id": "typecheck",
+      "how": "package.json scripts.typecheck → \"<pm> run typecheck\"; else \"npx tsc --noEmit\" when tsconfig.json exists"
+    },
+    {
+      "id": "brand",
+      "how": "The app's primary/accent color, base corner radius and font family from its theme (tokens, tailwind config, constants/colors); omit what you cannot find",
+      "optional": true
+    },
+    {
+      "id": "attachPeers",
+      "how": "Which of expo-image-picker / react-native-view-shot are already in dependencies",
+      "result": "list, possibly empty"
+    },
+    {
+      "id": "i18n",
+      "how": "The app's languages (locales/, i18n config); the widget ships en and ru and follows the device locale",
+      "optional": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "dependency",
+      "title": "Add the package",
+      "edits": [
+        {
+          "op": "json-set",
+          "file": "package.json",
+          "path": [
+            "dependencies",
+            "@shotik/react-native"
+          ],
+          "value": "^0.2.0"
+        }
+      ],
+      "run": {
+        "bun": "bun install",
+        "pnpm": "pnpm install",
+        "yarn": "yarn install",
+        "npm": "npm install"
+      },
+      "done": "test -f node_modules/@shotik/react-native/package.json",
+      "migrate": "When detect.legacy is true: delete dependencies[\"@shotik/support-react-native\"] and the vendor/shotik-support-react-native folder, and change every import from '@shotik/support-react-native' to '@shotik/react-native' (same exports, same subpaths).",
+      "note": "Installs from npm (npmjs.com/package/@shotik/react-native). No native code, so no pod install or dev-client rebuild."
+    },
+    {
+      "id": "provider",
+      "title": "Wrap the root with the provider",
+      "file": "{{detect.rootComponent}}",
+      "edits": [
+        {
+          "op": "add-import",
+          "code": "import { ShotikSupportProvider } from '@shotik/react-native';"
+        },
+        {
+          "op": "wrap-jsx",
+          "target": "The children of the outermost element in detect.providers (inside GestureHandlerRootView / SafeAreaProvider), or the whole returned tree when there is none",
+          "open": "<ShotikSupportProvider appKey=\"{{APP_KEY}}\" serverUrl=\"{{SERVER_URL}}\"{{brandProps}}>",
+          "close": "</ShotikSupportProvider>"
+        }
+      ],
+      "done": "grep -q ShotikSupportProvider {{detect.rootComponent}}",
+      "note": "brandProps: add theme={{ accent: '<detect.brand color>', radius: <detect.brand radius>, font: '<detect.brand font>' }} with only the values found; title=\"<app name>\"; add launcher only if the app has no Help/Contact row. Never pass locale unless the app forces a language in-app (then pass its current language)."
+    },
+    {
+      "id": "route",
+      "title": "Deep link <scheme>://support",
+      "when": "router == expo-router",
+      "edits": [
+        {
+          "op": "create",
+          "file": "{{detect.routerRoot}}/support.tsx",
+          "code": "export { SupportRoute as default } from '@shotik/react-native';\n"
+        }
+      ],
+      "otherwise": "React Navigation: map a linking path \"support\" to a screen that renders <SupportRoute />; no router: call ShotikSupport.open() from the Linking handler for that URL",
+      "done": "test -f {{detect.routerRoot}}/support.tsx"
+    },
+    {
+      "id": "help",
+      "title": "Help entry opens the chat",
+      "file": "{{detect.helpEntry}}",
+      "edits": [
+        {
+          "op": "add-import",
+          "code": "import { ShotikSupport } from '@shotik/react-native';"
+        },
+        {
+          "op": "set-handler",
+          "target": "Each contact row's onPress (replace the mailto / web form call), else a new row labelled Help built with the screen's own row component and the app's i18n",
+          "code": "ShotikSupport.open()"
+        }
+      ],
+      "done": "grep -rq 'ShotikSupport.open(' {{detect.helpEntry}}"
+    },
+    {
+      "id": "identify",
+      "title": "Identify after the app's own sign-in",
+      "when": "detect.auth found",
+      "file": "{{detect.auth}}",
+      "edits": [
+        {
+          "op": "add-import",
+          "code": "import { ShotikSupport } from '@shotik/react-native';"
+        },
+        {
+          "op": "insert-after",
+          "anchor": "the point where a signed-in user (id, email, name) is known",
+          "code": "ShotikSupport.identify({ userId: user.id, email: user.email ?? undefined, name: user.name ?? undefined });"
+        },
+        {
+          "op": "insert-after",
+          "anchor": "the sign-out path",
+          "code": "ShotikSupport.reset();"
+        }
+      ],
+      "note": "Safe at module scope: calls before the provider mounts are held. Anonymous users are identified automatically and keep their chats after sign-in."
+    },
+    {
+      "id": "push",
+      "title": "Forward the push token",
+      "when": "detect.push found",
+      "file": "{{detect.push}}",
+      "edits": [
+        {
+          "op": "add-import",
+          "code": "import { ShotikSupport } from '@shotik/react-native';"
+        },
+        {
+          "op": "add-import",
+          "code": "import { Platform } from 'react-native';",
+          "unless": "Platform is already imported"
+        },
+        {
+          "op": "insert-after",
+          "anchor": "the line that obtains the token (e.g. const { data: token } = await Notifications.getExpoPushTokenAsync(…))",
+          "code": "ShotikSupport.setPushToken(token, Platform.OS).catch(() => {});"
+        }
+      ]
+    },
+    {
+      "id": "attachments",
+      "title": "Photos and screenshots",
+      "when": "detect.attachPeers is not empty",
+      "edits": [],
+      "note": "Nothing to edit: the attach button appears for the installed peers. Never install expo-image-picker or react-native-view-shot yourself: both need a native rebuild; tell the founder instead."
+    }
+  ],
+  "verify": [
+    {
+      "id": "wired",
+      "run": "grep -rlE 'ShotikSupportProvider|ShotikSupport\\.(open|identify|setPushToken)' --include=*.ts --include=*.tsx --exclude-dir=node_modules --exclude-dir=vendor .",
+      "expect": "lists the root component and the help entry"
+    },
+    {
+      "id": "typecheck",
+      "run": "{{detect.typecheck}}",
+      "expect": "exit 0, or no new errors in the files this recipe touched"
+    },
+    {
+      "id": "server",
+      "run": "curl -sf {{SERVER_URL}}/health",
+      "expect": "\"ok\":true"
+    },
+    {
+      "id": "key",
+      "run": ". ./.shotik-env && curl -s -o /dev/null -w '%{http_code}' -X POST -H \"x-shotik-key: $APP_KEY\" -H 'content-type: application/json' -d '{}' {{SERVER_URL}}/support/v1/identify",
+      "expect": "400 (key known, empty body refused); 401 means a wrong key"
+    },
+    {
+      "id": "bundle",
+      "run": "curl -sf 'http://127.0.0.1:{{METRO_PORT}}/{{detect.entry}}.bundle?platform=ios&dev=true' | grep -c '/support/v1/identify'",
+      "expect": "≥ 1",
+      "needs": "Metro running: npx expo start --dev-client --port {{METRO_PORT}}"
+    },
+    {
+      "id": "device",
+      "run": "xcrun simctl openurl booted '{{detect.scheme}}://support'",
+      "expect": "The Support sheet opens; a sent message shows in Shotik → Support",
+      "manual": true
+    }
+  ]
+}

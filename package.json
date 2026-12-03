@@ -1,0 +1,130 @@
+{
+  "name": "@shotik/react-native",
+  "version": "0.3.1",
+  "description": "Shotik SDK for React Native and Expo: in-app support chat answered from Shotik, and product analytics.",
+  "keywords": [
+    "react-native",
+    "expo",
+    "support",
+    "chat",
+    "analytics",
+    "shotik"
+  ],
+  "homepage": "https://shotik.app/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rahimwws/shotik-react-native.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rahimwws/shotik-react-native/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "react-native": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "react-native": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "react-native": "./src/client.ts",
+      "default": "./dist/client.js"
+    },
+    "./analytics": {
+      "types": "./dist/analytics/index.d.ts",
+      "react-native": "./src/analytics/index.ts",
+      "default": "./dist/analytics/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "README.ru.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "guide.json",
+    "recipe.json"
+  ],
+  "sideEffects": false,
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.72",
+    "@react-native-async-storage/async-storage": "*",
+    "@react-native-community/netinfo": "*",
+    "expo-application": "*",
+    "expo-device": "*",
+    "expo-image-picker": "*",
+    "expo-localization": "*",
+    "expo-network": "*",
+    "expo-router": "*",
+    "expo-secure-store": "*",
+    "expo-updates": "*",
+    "react-native-mmkv": "*",
+    "react-native-safe-area-context": "*",
+    "react-native-svg": ">=13",
+    "react-native-view-shot": "*"
+  },
+  "peerDependenciesMeta": {
+    "@react-native-async-storage/async-storage": {
+      "optional": true
+    },
+    "@react-native-community/netinfo": {
+      "optional": true
+    },
+    "expo-application": {
+      "optional": true
+    },
+    "expo-device": {
+      "optional": true
+    },
+    "expo-image-picker": {
+      "optional": true
+    },
+    "expo-localization": {
+      "optional": true
+    },
+    "expo-network": {
+      "optional": true
+    },
+    "expo-router": {
+      "optional": true
+    },
+    "expo-secure-store": {
+      "optional": true
+    },
+    "expo-updates": {
+      "optional": true
+    },
+    "react-native-mmkv": {
+      "optional": true
+    },
+    "react-native-safe-area-context": {
+      "optional": true
+    },
+    "react-native-svg": {
+      "optional": true
+    },
+    "react-native-view-shot": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "react-native": "^0.81.0",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

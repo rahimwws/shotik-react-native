@@ -1,0 +1,136 @@
+{
+  "schema": "shotik.guide/1",
+  "sdk": "@shotik/react-native",
+  "variables": [
+    "APP_KEY",
+    "SERVER_URL"
+  ],
+  "steps": [
+    {
+      "id": "install",
+      "title": "Add the SDK",
+      "body": "From npm. No native code: works in your current dev client, no rebuild.",
+      "code": {
+        "lang": "sh",
+        "file": "terminal",
+        "snippet": "npx expo install @shotik/react-native   # or: npm install @shotik/react-native"
+      },
+      "check": {
+        "kind": "dependency",
+        "value": "@shotik/react-native"
+      },
+      "title_ru": "Добавьте SDK",
+      "body_ru": "Из npm. Без нативного кода: работает в текущем dev client, пересборка не нужна."
+    },
+    {
+      "id": "provider",
+      "title": "Wrap your root",
+      "body": "Inside your outermost provider. It renders the chat sheet.",
+      "code": {
+        "lang": "tsx",
+        "file": "app/_layout.tsx",
+        "snippet": "import { ShotikSupportProvider } from '@shotik/react-native'\n\n<ShotikSupportProvider appKey=\"{{APP_KEY}}\" serverUrl=\"{{SERVER_URL}}\">\n  <Stack />\n</ShotikSupportProvider>"
+      },
+      "check": {
+        "kind": "file-contains",
+        "value": "ShotikSupportProvider"
+      }
+    },
+    {
+      "id": "brand",
+      "title": "Match your brand",
+      "body": "Accent, radius and font. Light, dark and Russian come built in.",
+      "code": {
+        "lang": "tsx",
+        "file": "app/_layout.tsx",
+        "snippet": "<ShotikSupportProvider\n  appKey=\"{{APP_KEY}}\"\n  serverUrl=\"{{SERVER_URL}}\"\n  launcher\n  theme={{ accent: '#FF5A1F', radius: 18 }}\n  quickReplies={['Billing', 'Report a bug']}\n>"
+      },
+      "check": {
+        "kind": "file-contains",
+        "value": "theme={{"
+      },
+      "optional": true
+    },
+    {
+      "id": "attachments",
+      "title": "Photos and screenshots",
+      "body": "Shows the attach button when one is installed. Needs a dev client rebuild.",
+      "code": {
+        "lang": "sh",
+        "file": "terminal",
+        "snippet": "npx expo install expo-image-picker react-native-view-shot"
+      },
+      "optional": true
+    },
+    {
+      "id": "help",
+      "title": "Open from Help",
+      "body": "Point your Help or Contact row at the chat.",
+      "code": {
+        "lang": "tsx",
+        "file": "settings screen",
+        "snippet": "import { ShotikSupport } from '@shotik/react-native'\n\n<Row label=\"Help\" onPress={() => ShotikSupport.open()} />"
+      },
+      "check": {
+        "kind": "file-contains",
+        "value": "ShotikSupport.open("
+      }
+    },
+    {
+      "id": "route",
+      "title": "Deep link",
+      "body": "myapp://support opens the chat (push taps too).",
+      "code": {
+        "lang": "tsx",
+        "file": "app/support.tsx",
+        "snippet": "export { SupportRoute as default } from '@shotik/react-native'"
+      },
+      "check": {
+        "kind": "file-exists",
+        "value": "app/support.tsx"
+      }
+    },
+    {
+      "id": "identify",
+      "title": "Identify after sign-in",
+      "body": "Anonymous chats move to the user.",
+      "code": {
+        "lang": "ts",
+        "file": "auth listener",
+        "snippet": "ShotikSupport.identify({ userId: user.id, email: user.email, name: user.name })\n// on sign-out\nShotikSupport.reset()"
+      },
+      "check": {
+        "kind": "file-contains",
+        "value": "ShotikSupport.identify("
+      }
+    },
+    {
+      "id": "push",
+      "title": "Forward the push token",
+      "body": "Replies reach users who closed the app.",
+      "code": {
+        "lang": "ts",
+        "file": "notifications",
+        "snippet": "const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId })\nShotikSupport.setPushToken(token, Platform.OS)"
+      },
+      "check": {
+        "kind": "push-token",
+        "value": "any user of this app"
+      }
+    },
+    {
+      "id": "test",
+      "title": "Send a test message",
+      "body": "Open Help in the app and say hi.",
+      "code": {
+        "lang": "sh",
+        "file": "terminal",
+        "snippet": "xcrun simctl openurl booted \"myapp://support\""
+      },
+      "check": {
+        "kind": "first-message",
+        "value": "a conversation from this app"
+      }
+    }
+  ]
+}
